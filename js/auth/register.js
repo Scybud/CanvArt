@@ -2,6 +2,7 @@ import { supabase } from "../supabase.js";
 import { toastMsg } from "../components/toast.js";
 import { loadComponent } from "https://scybud.github.io/scybud-ui/js/utils/modal.js";
 import { setButtonLoading } from "../utils/button.js";
+import { checkCanvArt, canvartAgeBand } from "./age-gate.js";
 
 async function isUsernameTaken(username) {
   const { data, error } = await supabase
@@ -26,6 +27,8 @@ async function signup(username, name, email, password) {
       data: {
         username: username,
         name: name,
+        age_band: canvartAgeBand(),
+        private_by_default: canvartAgeBand() === "16_17",
       },
     },
   });
@@ -86,6 +89,25 @@ if (signupForm) {
       toastMsg("Password must be at least 6 characters", "error");
       return;
     }
+
+    const ageResult = await checkCanvArt(email);
+    if (ageResult === "blocked")
+      return toastMsg("You need to be at least 16 to use CanvArt.", "error");
+    if (ageResult === "waiting")
+      return toastMsg(
+        "We sent a confirmation link to your parent or guardian. After they confirm, sign up again.",
+        "warning",
+      );
+    if (ageResult === "invalid")
+      return toastMsg("Enter a valid parent or guardian email.", "error");
+    if (ageResult === "same")
+      return toastMsg(
+        "The parent or guardian email must be different from yours.",
+        "error",
+      );
+    if (ageResult === "failed")
+      return toastMsg("Could not check age consent. Try again.", "error");
+    if (ageResult !== "allowed") return;
 
     //disable button
     const button = signupForm.querySelector("button");

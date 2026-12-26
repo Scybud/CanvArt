@@ -1,6 +1,7 @@
 import { supabase } from "../supabase.js";
 import { toastMsg } from "../components/toast.js";
 import { setButtonLoading } from "../utils/button.js";
+import { checkCanvArt } from "./age-gate.js";
 
 //login funtion
 async function login(email, password) {
@@ -41,6 +42,23 @@ export function loginFuntion() {
         const success = await login(email, password);
 
         if (success) {
+          const ageResult = await checkCanvArt(email);
+          if (ageResult !== "allowed") {
+            await supabase.auth.signOut();
+            if (ageResult === "blocked")
+              toastMsg("You need to be at least 16 to use CanvArt.", "error");
+            else if (ageResult === "waiting")
+              toastMsg(
+                "We sent a confirmation link to your parent or guardian. After they confirm, sign in again.",
+                "warning",
+              );
+            else if (ageResult !== "cancelled")
+              toastMsg(
+                "Age confirmation is needed before you can sign in.",
+                "warning",
+              );
+            return;
+          }
           // After successful login/signup:
           const params = new URLSearchParams(window.location.search);
           const redirectTo = params.get("redirect");

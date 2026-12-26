@@ -86,7 +86,6 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 1;
   padding: calc(var(--space-lg) * 2) 72px calc(var(--space-md) + env(safe-area-inset-bottom, 0px)) var(--space-md);
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
 }
