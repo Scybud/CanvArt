@@ -1,5 +1,6 @@
 import { initAddToCollectionModal } from "../create/addToCollection.js";
 import {
+  blockUser,
   handleContentDelete,
   handleContentReport,
 } from "../create/contentActions.js";
@@ -9,10 +10,11 @@ import {
   loadComponent,
   magnifyImg,
 } from "https://scybud.github.io/scybud-ui/js/ui.js";
-import {linkify} from "../utils/linkify.js"
+import { linkify } from "../utils/linkify.js";
 
 export async function createArtworkCard(container, artworks, user) {
   for (const artwork of artworks) {
+    if (!artwork.profiles) continue;
     const artworkItem = document.createElement("div");
     artworkItem.classList.add("artworkItem", "card");
 
@@ -62,7 +64,7 @@ View
 
 
 ${
-  user?.id !== artwork?.user_id
+  !(user?.id && artwork?.user_id && user.id === artwork.user_id)
     ? `<button class="btn danger reportArtwork"><svg
   width="20"
   height="20"
@@ -103,6 +105,7 @@ ${
     stroke-linecap="round"
   />
 </svg> Report</button>
+<button class="btn danger blockArtist">Block artist</button>
 `
     : `<button class="btn danger deleteArtwork"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"
      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -237,11 +240,11 @@ ${
       "Check out this masterpiece on Canvart",
       "Found an amazing masterpiece on CanvArt",
       `/artwork/${artwork?.id}`,
-      artwork.artwork_url
+      artwork.artwork_url,
     );
 
     const addToCollectionBtn = artworkItem.querySelector(".addToCollectionBtn");
-    if(addToCollectionBtn) {
+    if (addToCollectionBtn) {
       addToCollectionBtn.addEventListener("click", async () => {
         await loadComponent(
           "/components/modals/create/add-to-collection.html",
@@ -249,8 +252,8 @@ ${
         );
 
         await initAddToCollectionModal(artwork?.id);
-    });
-  }
+      });
+    }
 
     const reportBtn = artworkItem.querySelector(".reportArtwork");
     if (reportBtn) {
@@ -269,6 +272,14 @@ ${
           "reportDetails",
           "reportContentBtn",
         );
+      });
+    }
+
+    const blockBtn = artworkItem.querySelector(".blockArtist");
+    if (blockBtn) {
+      blockBtn.addEventListener("click", async () => {
+        await blockUser(artwork.user_id);
+        artworkItem.remove();
       });
     }
 

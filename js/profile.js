@@ -14,6 +14,8 @@ import {
   magnifyImg
 } from "https://scybud.github.io/scybud-ui/js/ui.js";
 import { updateProfile } from "./edit/editProfile.js";
+import { renderBlockedList } from "./create/contentActions.js";
+renderBlockedList(document.getElementById("blockedList"));
 
 let profile = null;
 let isOwner = null;
