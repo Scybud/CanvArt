@@ -2,7 +2,7 @@
 const ENDPOINT =
   "https://bujgkxwnskdewpaxmupa.supabase.co/functions/v1/age-consent";
 const BAND_KEY = "scybud_age_band";
-const PENDING_KEY = "loghue_age_consent_pending";
+const PENDING_KEY = "canvart_age_consent_pending";
 
 // Dialog carries its own styles, works on every page.
 function ageGateStyles() {
@@ -117,6 +117,24 @@ async function post(body) {
   }
 }
 
+// Only the consent id and purpose are stored, never an email.
+function pendingRecord() {
+  try {
+    const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+    if (!pending || !pending.id) {
+      if (pending) localStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    const clean = pending.purpose
+      ? { id: pending.id, purpose: pending.purpose }
+      : { id: pending.id };
+    if (pending.email) localStorage.setItem(PENDING_KEY, JSON.stringify(clean));
+    return clean;
+  } catch {
+    return null;
+  }
+}
+
 // Returns "allowed", "blocked" or "waiting".
 export async function checkAccountAge(email) {
   if (storedBand() === "18_plus") return "allowed";
@@ -136,8 +154,9 @@ export async function checkAccountAge(email) {
   if (band === "18_plus") return "allowed";
 
   // Under 18: guardian must confirm first.
-  const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
-  if (pending && pending.email === email) {
+  const pending = pendingRecord();
+  if (pending && (!pending.purpose || pending.purpose === "account")) {
+    // Server matches the email, so another account cannot reuse this consent.
     const data = await post({
       action: "status",
       id: pending.id,
@@ -148,6 +167,7 @@ export async function checkAccountAge(email) {
       return "allowed";
     }
     if (data.status === "pending") return "waiting";
+    if (data.error && data.error !== "Not found.") return "failed";
     localStorage.removeItem(PENDING_KEY);
   }
 
@@ -164,7 +184,10 @@ export async function checkAccountAge(email) {
     guardianEmail,
   });
   if (!data.id) return "failed";
-  localStorage.setItem(PENDING_KEY, JSON.stringify({ id: data.id, email }));
+  localStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({ id: data.id, purpose: "account" }),
+  );
   return "waiting";
 }
 
@@ -215,22 +238,15 @@ export async function checkPurpose(product, purpose, email) {
     return "allowed";
 
   let subjectEmail = email;
-  const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
-  if (
-    pending &&
-    pending.purpose === purpose &&
-    (!subjectEmail || pending.email === subjectEmail)
-  ) {
-    const data = await post({
-      action: "status",
-      id: pending.id,
-      subjectEmail: pending.email,
-    });
+  const pending = pendingRecord();
+  if (pending && pending.purpose === purpose) {
+    const data = await post({ action: "status", id: pending.id, subjectEmail });
     if (data.status === "confirmed") {
       localStorage.removeItem(PENDING_KEY);
       return "allowed";
     }
     if (data.status === "pending") return "waiting";
+    if (data.error && data.error !== "Not found.") return "failed";
     localStorage.removeItem(PENDING_KEY);
   }
 
@@ -250,10 +266,7 @@ export async function checkPurpose(product, purpose, email) {
     guardianEmail,
   });
   if (!data.id) return "failed";
-  localStorage.setItem(
-    PENDING_KEY,
-    JSON.stringify({ id: data.id, email: subjectEmail, purpose }),
-  );
+  localStorage.setItem(PENDING_KEY, JSON.stringify({ id: data.id, purpose }));
   return "waiting";
 }
 
